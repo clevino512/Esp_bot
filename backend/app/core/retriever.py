@@ -1,3 +1,4 @@
+import base64
 from typing import Any
 import json
 import logging
@@ -36,9 +37,15 @@ class Retriever:
     def client(self) -> chromadb.Client:
         if self._client is None:
             logger.info(f"Connecting to ChromaDB at {settings.CHROMA_HOST}:{settings.CHROMA_PORT}")
+            headers = None
+            if settings.CHROMA_AUTH_TOKEN:
+                credentials = f"unibot:{settings.CHROMA_AUTH_TOKEN}".encode("utf-8")
+                encoded_credentials = base64.b64encode(credentials).decode("ascii")
+                headers = {"Authorization": f"Basic {encoded_credentials}"}
             self._client = chromadb.HttpClient(
                 host=settings.CHROMA_HOST,
                 port=settings.CHROMA_PORT,
+                headers=headers,
                 settings=ChromaSettings(
                     anonymized_telemetry=False,
                 ),

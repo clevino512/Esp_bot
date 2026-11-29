@@ -12,15 +12,19 @@ services:
     container_name: unibot_backend
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - ./backend:/app                    # Hot-reload développement
       - ./knowledge-base:/app/knowledge-base
       - backend_models:/app/.cache        # Cache modèles HuggingFace/Whisper
+      - ./models:/models:ro
     environment:
       - PYTHONPATH=/app
       - PYTHONDONTWRITEBYTECODE=1
       - PYTHONUNBUFFERED=1
+      - EMBEDDING_MODEL=/models/paraphrase-multilingual-MiniLM-L12-v2
+      - HF_HUB_OFFLINE=1
+      - TRANSFORMERS_OFFLINE=1
     env_file:
       - .env
     depends_on:
@@ -47,13 +51,19 @@ services:
     ports:
       - "3000:3000"
     volumes:
-      - ./frontend/src:/app/src           # Hot-reload développement
-      - /app/node_modules                 # Préserver node_modules du container
+      - ./frontend/src:/app/src
+      - ./frontend/public:/app/public
+      - ./frontend/vite.config.ts:/app/vite.config.ts:ro
+      - ./frontend/index.html:/app/index.html:ro
+      - /app/node_modules
     environment:
-      - VITE_API_BASE_URL=http://localhost:8000
+      - VITE_PROXY_TARGET=http://backend:8000
+      - CHOKIDAR_USEPOLLING=true
+    depends_on:
+      - backend
     networks:
       - unibot_net
-    command: npm run dev -- --host 0.0.0.0
+    command: npm run dev -- --host 0.0.0.0 --port 3000
 
   # -----------------------------------------------------------
   # CHROMADB — Base Vectorielle pour embeddings RAG
@@ -63,12 +73,10 @@ services:
     container_name: unibot_chromadb
     restart: unless-stopped
     ports:
-      - "8001:8000"
+      - "127.0.0.1:8001:8000"
     volumes:
       - chromadb_data:/chroma/chroma
     environment:
-      - CHROMA_SERVER_AUTH_CREDENTIALS_PROVIDER=chromadb.auth.token.TokenConfigServerAuthCredentialsProvider
-      - CHROMA_SERVER_AUTH_TOKEN_TRANSPORT_HEADER=AUTHORIZATION
       - ANONYMIZED_TELEMETRY=FALSE
       - IS_PERSISTENT=TRUE
     healthcheck:
@@ -88,7 +96,7 @@ services:
     container_name: unibot_postgres
     restart: unless-stopped
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./scripts/init_db.sql:/docker-entrypoint-initdb.d/init_db.sql:ro
@@ -113,7 +121,7 @@ services:
     container_name: unibot_redis
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     command: >

@@ -28,7 +28,7 @@ import logging
 
 from app.config import get_settings
 from app.config.constants import API_V1_PREFIX
-from app.db.session import init_db, close_db
+from app.db.session import close_db
 from app.routes import auth_router, chat_router, voice_router, admin_router, settings_router
 from app.routes.testimonial_router import router as testimonial_router
 from app.middleware.request_logger import RequestLoggingMiddleware
@@ -42,12 +42,6 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Starting UniBot ESPA Backend...")
-    try:
-        await init_db()
-        logger.info("Database initialized successfully")
-    except Exception as e:
-        logger.warning(f"Database initialization skipped: {e}")
-
     yield
 
     logger.info("Shutting down UniBot ESPA Backend...")

@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     # ── ChromaDB ─────────────────────────────────────────────
     CHROMA_HOST: str = "chromadb"
     CHROMA_PORT: int = 8000
+    CHROMA_AUTH_TOKEN: str = ""
     CHROMA_COLLECTION_NAME: str = "espa_knowledge_base"
     CHROMA_DISTANCE_FUNCTION: str = "cosine"
 
