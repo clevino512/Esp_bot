@@ -48,9 +48,10 @@ class Settings(BaseSettings):
     CHROMA_DISTANCE_FUNCTION: str = "cosine"
 
     # ── Embeddings ────────────────────────────────────────────
-    EMBEDDING_MODEL: str = "paraphrase-multilingual-MiniLM-L12-v2"
+    EMBEDDING_MODEL: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
     EMBEDDING_DEVICE: str = "cpu"
-    HUGGINGFACE_CACHE_DIR: str = "/app/.cache/huggingface"
+    HUGGINGFACE_CACHE_DIR: str = "/opt/models/hf"
+
 
     # ── Storage ──────────────────────────────────────────────
     STORAGE_DIR: str = "/app/storage"
@@ -113,6 +114,7 @@ class Settings(BaseSettings):
     # ── Admin ────────────────────────────────────────────────
     ADMIN_EMAIL: str = "admin@espa.mg"
     ADMIN_DEFAULT_PASSWORD: str = "admin123"
+
 
     @property
     def allowed_origins_list(self) -> list[str]:
