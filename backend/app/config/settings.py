@@ -59,8 +59,8 @@ class Settings(BaseSettings):
     CHUNK_SIZE: int = 500
     CHUNK_OVERLAP: int = 50
     TOP_K_RETRIEVAL: int = 8
-    MIN_RELEVANCE_SCORE: float = 0.45
-    FALLBACK_THRESHOLD: float = 0.35
+    MIN_RELEVANCE_SCORE: float = 0.35
+    FALLBACK_THRESHOLD: float = 0.45
 
     # ── PostgreSQL ───────────────────────────────────────────
     POSTGRES_HOST: str = "postgres"

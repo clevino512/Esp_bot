@@ -15,8 +15,8 @@ def _get_default_settings() -> dict:
     """Return default settings values."""
     return {
         "top_k": 5,
-        "min_score": 0.65,
-        "fallback_threshold": 0.40,
+        "min_score": 0.35,
+        "fallback_threshold": 0.45,
         "chunk_size": 500,
         "chunk_overlap": 50,
         "llm_provider": "openai",

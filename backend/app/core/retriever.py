@@ -21,8 +21,10 @@ class Retriever:
         min_relevance: float | None = None,
     ):
         self.collection_name = collection_name or settings.CHROMA_COLLECTION_NAME
-        self.top_k = top_k or settings.TOP_K_RETRIEVAL
-        self.min_relevance = min_relevance or settings.MIN_RELEVANCE_SCORE
+        self.top_k = top_k if top_k is not None else settings.TOP_K_RETRIEVAL
+        self.min_relevance = (
+            min_relevance if min_relevance is not None else settings.MIN_RELEVANCE_SCORE
+        )
         self._client: chromadb.Client | None = None
         self._collection = None
         self._embedder: Embedder | None = None
@@ -70,12 +72,17 @@ class Retriever:
         )
 
         retrieved = []
-        if not results.get("ids"):
+        ids = results.get("ids")
+        if not ids or not ids[0]:
+            logger.info("Chroma retrieval query=%r returned 0 raw results", query)
             return retrieved
 
-        for i, doc_id in enumerate(results["ids"][0]):
+        raw_count = len(ids[0])
+        scores = []
+        for i, doc_id in enumerate(ids[0]):
             distance = results["distances"][0][i] if results.get("distances") else 0
             relevance = 1 - distance
+            scores.append((doc_id, relevance))
 
             if relevance < self.min_relevance:
                 continue
@@ -90,6 +97,16 @@ class Retriever:
                 "metadata": metadata,
             })
 
+        logger.info(
+            "Chroma retrieval query=%r raw_results=%d min_relevance=%.3f "
+            "scores=%s retained=%d retained_ids=%s",
+            query,
+            raw_count,
+            self.min_relevance,
+            [(doc_id, round(score, 4)) for doc_id, score in scores],
+            len(retrieved),
+            [source["id"] for source in retrieved],
+        )
         return retrieved
 
     async def aretrieve(self, query: str) -> list[dict[str, Any]]:
@@ -112,14 +129,36 @@ class Retriever:
         )
         logger.info(f"Added {len(ids)} documents to collection")
 
+    def upsert_documents(
+        self,
+        ids: list[str],
+        documents: list[str],
+        metadatas: list[dict[str, Any]] | None = None,
+    ) -> None:
+        embeddings = self.embedder.embed(documents)
+        self.collection.upsert(
+            ids=ids,
+            documents=documents,
+            embeddings=embeddings,
+            metadatas=metadatas,
+        )
+        logger.info("Upserted %s documents into collection", len(ids))
+
     def delete_documents(self, ids: list[str]) -> None:
         self.collection.delete(ids=ids)
         logger.info(f"Deleted {len(ids)} documents from collection")
 
-    def delete_by_document_id(self, document_id: int) -> None:
+    def delete_by_document_id(
+        self,
+        document_id: int,
+        keep_ids: set[str] | None = None,
+    ) -> None:
         prefix = f"doc_{document_id}_"
         all_ids = self.collection.get()["ids"]
-        to_delete = [id_ for id_ in all_ids if id_.startswith(prefix)]
+        to_delete = [
+            id_ for id_ in all_ids
+            if id_.startswith(prefix) and (keep_ids is None or id_ not in keep_ids)
+        ]
         if to_delete:
             self.delete_documents(to_delete)
             logger.info(f"Deleted {len(to_delete)} chunks for document {document_id}")

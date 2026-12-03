@@ -91,7 +91,7 @@ class DocumentService:
             document_id=document.id,
             title=document.title,
             content=doc_data.get("content", ""),
-            category=category,
+            category=getattr(document.category, "value", document.category),
             filename=filename,
             document_repo=self.doc_repo,
         )
@@ -174,7 +174,8 @@ class DocumentService:
             document_id=document.id,
             title=document.title,
             content=content,
-            category=document.category,
+            category=getattr(document.category, "value", document.category),
+            filename=document.filename,
             document_repo=self.doc_repo,
         )
 

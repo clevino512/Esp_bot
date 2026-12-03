@@ -11,8 +11,8 @@ MAX_CHUNK_SIZE: Final[int] = 2000
 # ── Retrieval Defaults ──────────────────────────────────────────────────────────
 
 DEFAULT_TOP_K: Final[int] = 5
-MIN_RELEVANCE_SCORE: Final[float] = 0.65
-FALLBACK_THRESHOLD: Final[float] = 0.40
+MIN_RELEVANCE_SCORE: Final[float] = 0.35
+FALLBACK_THRESHOLD: Final[float] = 0.45
 
 # ── Message Limits ──────────────────────────────────────────────────────────────
 

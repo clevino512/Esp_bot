@@ -50,14 +50,14 @@ async def evaluate_model(model_name: str, rows: list[dict], dataset_dir: Path) -
     }
 
 
-async def main(dataset: Path, output: Path) -> None:
+async def main(dataset: Path, output: Path, models: list [str]) -> None:
     with dataset.open("r", encoding="utf-8-sig", newline="") as handle:
         rows = list(csv.DictReader(handle))
     if not rows or not {"audio_path", "reference"}.issubset(rows[0]):
         raise ValueError("Le CSV doit contenir les colonnes audio_path et reference")
 
     results = []
-    for model in MODELS:
+    for model in models:
         print(f"Evaluation Whisper {model}...")
         results.append(await evaluate_model(model, rows, dataset.parent))
 
@@ -70,5 +70,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Benchmark Whisper du PFE UniBot ESPA")
     parser.add_argument("--dataset", type=Path, required=True, help="CSV audio_path,reference")
     parser.add_argument("--output", type=Path, default=Path("evaluation/results/asr_benchmark.json"))
+    parser.add_argument("--models", nargs="+", default=list(MODELS), choices=MODELS,help="Modèles Whisper à évaluer")
     args = parser.parse_args()
-    asyncio.run(main(args.dataset, args.output))
+    asyncio.run(main(args.dataset, args.output, args.models))

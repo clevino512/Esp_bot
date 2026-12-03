@@ -30,24 +30,34 @@ class KnowledgeIndexer:
         document_id: int,
         title: str,
         content: str,
-        category: DocumentCategory = DocumentCategory.GENERAL,
+        category: DocumentCategory | str = DocumentCategory.GENERAL,
         filename: str | None = None,
         metadata: dict[str, Any] | None = None,
         document_repo: DocumentRepository | None = None,
+        replace_existing: bool = False,
     ) -> int:
         start_time = time.time()
+        chunk_metadata = {
+            "document_id": document_id,
+            "title": title,
+            "category": getattr(category, "value", category),
+            "filename": filename,
+            **(metadata or {}),
+        }
+        chunk_metadata = {
+            key: normalized
+            for key, value in chunk_metadata.items()
+            if type(normalized := getattr(value, "value", value))
+            in (str, int, float, bool)
+        }
         chunks = self.preprocessor.chunk(
             content,
-            metadata={
-                "document_id": document_id,
-                "title": title,
-                "category": category.value,
-                "filename": filename,
-                **(metadata or {}),
-            }
+            metadata=chunk_metadata,
         )
 
         if not chunks:
+            if replace_existing:
+                self.retriever.delete_by_document_id(document_id)
             if document_repo:
                 await document_repo.replace_chunks(document_id, [])
             logger.warning(f"No chunks created for document {document_id}")
@@ -57,11 +67,22 @@ class KnowledgeIndexer:
         chunk_texts = [c["content"] for c in chunks]
         chunk_metadatas = [c["metadata"] for c in chunks]
 
-        self.retriever.add_documents(
-            ids=chunk_ids,
-            documents=chunk_texts,
-            metadatas=chunk_metadatas,
-        )
+        if replace_existing:
+            self.retriever.upsert_documents(
+                ids=chunk_ids,
+                documents=chunk_texts,
+                metadatas=chunk_metadatas,
+            )
+            self.retriever.delete_by_document_id(
+                document_id,
+                keep_ids=set(chunk_ids),
+            )
+        else:
+            self.retriever.add_documents(
+                ids=chunk_ids,
+                documents=chunk_texts,
+                metadatas=chunk_metadatas,
+            )
 
         if document_repo:
             await document_repo.replace_chunks(document_id, chunks)
@@ -103,19 +124,23 @@ class KnowledgeIndexer:
         document_id: int,
         content: str,
         title: str,
-        category: DocumentCategory = DocumentCategory.GENERAL,
+        category: DocumentCategory | str = DocumentCategory.GENERAL,
         document_repo: DocumentRepository | None = None,
         **kwargs: Any,
     ) -> int:
-        self.remove_document(document_id)
-        return await self.index_document(
-            document_id=document_id,
-            title=title,
-            content=content,
-            category=category,
-            document_repo=document_repo,
-            **kwargs,
-        )
+        try:
+            return await self.index_document(
+                document_id=document_id,
+                title=title,
+                content=content,
+                category=category,
+                document_repo=document_repo,
+                replace_existing=True,
+                **kwargs,
+            )
+        except Exception:
+            logger.exception("Failed to reindex document %s", document_id)
+            raise
 
     async def bulk_index(
         self,

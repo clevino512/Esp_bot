@@ -1,11 +1,9 @@
 from typing import Any
-import logging
 
 from app.config import get_settings
 from app.core.llm_client import LLMClient
 from app.core.prompts import PromptTemplates
 
-logger = logging.getLogger(__name__)
 settings = get_settings()
 
 
@@ -14,26 +12,31 @@ class FallbackHandler:
         self,
         threshold: float | None = None,
     ):
-        self.threshold = threshold or settings.FALLBACK_THRESHOLD
+        self.threshold = threshold if threshold is not None else settings.FALLBACK_THRESHOLD
         self.llm_client = LLMClient()
 
     def should_fallback(self, sources: list[dict[str, Any]]) -> bool:
+        return self.get_fallback_reason(sources) is not None
+
+    def get_fallback_reason(self, sources: list[dict[str, Any]]) -> str | None:
         if not sources:
-            return True
+            return "no_sources"
 
         max_relevance = max(s.get("relevance_score", 0) for s in sources)
         avg_relevance = sum(s.get("relevance_score", 0) for s in sources) / len(sources)
 
-        # ✅ CORRIGÉ: Utiliser la moyenne au lieu du max pour une meilleure décision
-        # Cette approche est plus robuste quand on a plusieurs sources partielles
-        if max_relevance < self.threshold or avg_relevance < (self.threshold * 0.8):
-            logger.info(
-                f"Fallback triggered: max_relevance={max_relevance:.3f}, "
-                f"avg_relevance={avg_relevance:.3f}, threshold={self.threshold}"
+        if max_relevance < self.threshold:
+            return (
+                f"max_relevance={max_relevance:.3f} below "
+                f"fallback_threshold={self.threshold:.3f}"
             )
-            return True
+        if avg_relevance < self.threshold * 0.8:
+            return (
+                f"avg_relevance={avg_relevance:.3f} below "
+                f"80% of fallback_threshold={self.threshold:.3f}"
+            )
 
-        return False
+        return None
 
     async def generate_fallback_response(
         self,

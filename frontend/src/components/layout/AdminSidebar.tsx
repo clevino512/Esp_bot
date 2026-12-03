@@ -10,7 +10,7 @@ const navItems = [
   { to: '/admin/students', icon: UserRoundCheck, label: 'Étudiants autorisés' },
   { to: '/admin/logs', icon: MessageSquare, label: 'Conversations' },
   { to: '/admin/stats', icon: BarChart2, label: 'Statistiques' },
-  { to: '/admin/evaluation', icon: ClipboardCheck, label: 'Évaluation PFE' },
+  /*{ to: '/admin/evaluation', icon: ClipboardCheck, label: 'Évaluation PFE' },*/
   { to: '/admin/testimonials', icon: MessageSquareQuote, label: 'Témoignages' },
   { to: '/admin/settings', icon: Settings, label: 'Paramètres' },
 ]

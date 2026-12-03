@@ -162,8 +162,8 @@ class Setting(Base):
 
     # --- RAG ---
     top_k           = Column(Integer, nullable=False, default=5)
-    min_score       = Column(Float, nullable=False, default=0.65)
-    fallback_threshold = Column(Float, nullable=False, default=0.40)
+    min_score       = Column(Float, nullable=False, default=0.35)
+    fallback_threshold = Column(Float, nullable=False, default=0.45)
     chunk_size      = Column(Integer, nullable=False, default=500)
     chunk_overlap   = Column(Integer, nullable=False, default=50)
 

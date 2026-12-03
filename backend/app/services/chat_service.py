@@ -3,9 +3,10 @@ import json
 import logging
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import get_settings
+from app.db.models import Setting
 from app.core.retriever import Retriever
 from app.core.llm_client import LLMClient
 from app.core.fallback import FallbackHandler
@@ -17,7 +18,6 @@ from app.models.student import StudentVerification
 from app.services.student_service import StudentService
 
 logger = logging.getLogger(__name__)
-settings = get_settings()
 
 _FOLLOWUP_STARTERS = (
     "et pour ", "mais pour ", "mais qu", "et qu", "qu'en est-il", "qu'en est",
@@ -60,9 +60,30 @@ class ChatService:
         )
 
         retrieval_query = self._build_contextual_query(user_message, history or [])
+        logger.info(
+            "Starting retrieval: user_query=%r retrieval_query=%r",
+            user_message,
+            retrieval_query,
+        )
+        setting_result = await self.db.execute(select(Setting).limit(1))
+        rag_settings = setting_result.scalar_one_or_none()
+        if rag_settings:
+            self.retriever.top_k = rag_settings.top_k
+            self.retriever.min_relevance = rag_settings.min_score
+            self.fallback.threshold = rag_settings.fallback_threshold
+
         sources = await self.retriever.aretrieve(retrieval_query)
-        logger.info("Retrieved %s sources for query: %r", len(sources), retrieval_query)
-        is_fallback = self.fallback.should_fallback(sources)
+        fallback_reason = self.fallback.get_fallback_reason(sources)
+        is_fallback = fallback_reason is not None
+        logger.info(
+            "Retrieval decision: query=%r retained_sources=%d scores=%s "
+            "fallback=%s reason=%s",
+            retrieval_query,
+            len(sources),
+            [round(source.get("relevance_score", 0), 4) for source in sources],
+            is_fallback,
+            fallback_reason or "sufficient_relevance",
+        )
 
         if is_fallback:
             context_text = self.fallback._format_partial_context(sources[:3]) if sources else ""
@@ -71,9 +92,19 @@ class ChatService:
             context_str = "\n\n".join(s.get("content", "") for s in sources[:5])
             rag_prompt = PromptTemplates.format_rag_prompt(question=user_message, context=context_str, sources=sources)
 
-        response_text, response_time = await self.llm.generate_with_history(
-            system_prompt=PromptTemplates.SYSTEM_PROMPT, user_prompt=rag_prompt, history=history or [],
-        )
+        try:
+            response_text, response_time = await self.llm.generate_with_history(
+                system_prompt=PromptTemplates.SYSTEM_PROMPT,
+                user_prompt=rag_prompt,
+                history=history or [],
+            )
+        except Exception:
+            logger.exception(
+                "LLM generation failed for query=%r (fallback_path=%s)",
+                retrieval_query,
+                is_fallback,
+            )
+            raise
         confidence = max(s.get("relevance_score", 0) for s in sources) if sources else 0.0
         assistant_message = await self.conversation_repo.add_message(
             conversation_id=conversation.id, role="assistant", content=response_text,

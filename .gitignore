@@ -1,33 +1,50 @@
-# Virtual environment
+# ── Secrets ──────────────────────────────
+.env
+.env.*
+!.env.example
+
+# ── Python ───────────────────────────────
 .venv/
 venv/
 __pycache__/
-*.pyc
-.env
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
 
-# Build artifacts
+# ── Build ────────────────────────────────
 build/
 dist/
-*.egg-info/
+frontend/dist/
+frontend/build/
+node_modules/
 
-# Python cache
-__pycache__/
-*.py[cod]
-
-# Logs
+# ── Logs, caches, base locale ────────────
+logs/
 *.log
-
-# Base de données SQLite (si tu en utilises)
+.cache/
 *.sqlite3
 
-# VS Code / IDE
-.vscode/
-.idea/
-
-# Modèles d'IA / HuggingFace local
-backend/scripts/storage/hf_cache/
-*.safetensors
-**/paraphrase-multilingual-MiniLM-L12-v2/
+# ── Modèles IA et caches Hugging Face ────
+models/cache/
+backend/storage/
+*.pt
+*.pth
+*.onnx
 *.bin
 *.safetensors
-*.onnx
+
+# ── Données de test ──────────────────────
+backend/data/asr_test/*
+!backend/data/asr_test/.gitkeep
+
+# ── Documents et captures (non déployés) ─
+attached_assets/
+screenshots/
+
+# ── IDE et système ───────────────────────
+.vscode/
+.idea/
+.DS_Store
