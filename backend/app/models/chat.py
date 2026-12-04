@@ -1,89 +1,65 @@
+from datetime import datetime, timezone
+from typing import Any, Literal
+from pydantic import BaseModel, Field
 
-from typing import Any
-import logging
-import os
-
-from sentence_transformers import SentenceTransformer
-from app.config import get_settings
-
-logger = logging.getLogger(__name__)
-settings = get_settings()
+from app.config.constants import FeedbackType, MAX_MESSAGE_LENGTH
+from app.models.student import StudentVerification
 
 
-class Embedder:
-    def __init__(
-        self,
-        model_name: str | None = None,
-        device: str | None = None,
-    ):
-        self.model_name = (
-            model_name
-            or os.getenv("EMBEDDING_MODEL")
-            or settings.EMBEDDING_MODEL
-        )
+def serialize_utc_datetime(value: datetime) -> str:
+    aware_value = value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+    return aware_value.isoformat().replace("+00:00", "Z")
 
-        self.device = device or settings.EMBEDDING_DEVICE
-        self._model: SentenceTransformer | None = None
 
-        self.cache_folder = os.getenv(
-            "HF_HOME",
-            settings.HUGGINGFACE_CACHE_DIR,
-        )
+class Source(BaseModel):
+    document_id: int
+    document_title: str
+    chunk_index: int
+    content: str = Field(..., max_length=500)
+    relevance_score: float = Field(ge=0, le=1)
 
-    @property
-    def model(self) -> SentenceTransformer:
-        if self._model is None:
-            logger.info(
-                "Loading embedding model: %s on %s",
-                self.model_name,
-                self.device,
-            )
 
-            self._model = SentenceTransformer(
-                self.model_name,
-                cache_folder=self.cache_folder,
-                device=self.device,
-            )
+class Message(BaseModel):
+    id: str
+    role: str = Field(..., pattern="^(user|assistant)$")
+    content: str
+    mode: Literal["text", "voice"] = "text"
+    sources: list[Source] | None = None
+    feedback: FeedbackType | None = None
+    created_at: datetime = Field(default_factory=datetime.utcnow)
 
-        return self._model
+    class Config:
+        json_encoders = {datetime: serialize_utc_datetime}
 
-    def embed(self, texts: list[str]) -> list[list[float]]:
-        if not texts:
-            return []
 
-        embeddings = self.model.encode(
-            texts,
-            convert_to_numpy=True,
-            show_progress_bar=False,
-            normalize_embeddings=True,
-        )
+class ChatRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=MAX_MESSAGE_LENGTH)
+    session_id: str | None = None
+    mode: Literal["text", "voice"] = "text"
+    history: list[dict[str, Any]] | None = None
+    student_verification: StudentVerification | None = None
 
-        return embeddings.tolist()
 
-    def embed_single(self, text: str) -> list[float]:
-        return self.embed([text])[0]
+class ChatResponse(BaseModel):
+    id: str
+    response: str
+    sources: list[Source]
+    session_id: str
+    confidence: float = Field(ge=0, le=1)
+    is_fallback: bool = False
+    created_at: datetime = Field(default_factory=datetime.utcnow)
 
-    def embed_documents(
-        self,
-        documents: list[dict[str, Any]],
-    ) -> list[list[float]]:
-        texts = [doc.get("content", "") for doc in documents]
-        return self.embed(texts)
+    class Config:
+        json_encoders = {datetime: serialize_utc_datetime}
 
-    @property
-    def dimension(self) -> int:
-        return self.model.get_sentence_embedding_dimension()
 
-    async def aembed(self, texts: list[str]) -> list[list[float]]:
-        import asyncio
+class FeedbackRequest(BaseModel):
+    message_id: str
+    feedback: FeedbackType
 
-        loop = asyncio.get_running_loop()
-        return await loop.run_in_executor(
-            None,
-            self.embed,
-            texts,
-        )
 
-    async def aembed_single(self, text: str) -> list[float]:
-        result = await self.aembed([text])
-        return result[0]
+class ConversationHistory(BaseModel):
+    session_id: str
+    messages: list[Message]
+    created_at: datetime
+    updated_at: datetime
